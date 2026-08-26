@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green Screen Fix</title>
+<style>
+  :root {
+    --bg: #0b0f14; --card: #131a22; --card2: #182230;
+    --accent: #2dd4a7; --accent-dim: #1a5f4e;
+    --text: #e6edf3; --muted: #8b98a5; --danger: #ef4444;
+    --border: #223041; --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 16px; max-width: 520px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, #16a34a, #065f46); display: flex;
+    align-items: center; justify-content: center; font-size: 22px; }
+  h1 { font-size: 20px; } .sub { color: var(--muted); font-size: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .label { font-size: 15px; font-weight: 600; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .switch { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--card2);
+    border: 1px solid var(--border); border-radius: 28px; transition: .25s; }
+  .slider:before { content: ""; position: absolute; height: 20px; width: 20px; left: 4px; top: 3px;
+    background: var(--muted); border-radius: 50%; transition: .25s; }
+  input:checked + .slider { background: var(--accent-dim); border-color: var(--accent); }
+  input:checked + .slider:before { transform: translateX(24px); background: var(--accent); }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 10px; }
+  .val { color: var(--accent); font-weight: 700; min-width: 64px; text-align: right; }
+  button { background: var(--accent); color: #04211a; border: 0; border-radius: 10px;
+    padding: 12px 18px; font-size: 14px; font-weight: 700; width: 100%; cursor: pointer; transition: filter .15s; }
+  button:active { filter: brightness(.85); }
+  button.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .status-line { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.bad { background: var(--danger); }
+  pre { background: #0a0e13; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-size: 11px; color: var(--muted); overflow-x: auto;
+    max-height: 140px; overflow-y: auto; white-space: pre-wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input[type=text], input[type=number], select { width: 100%; background: var(--card2);
+    border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 10px; font-size: 13px; }
+  label.field { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: #04211a; padding: 10px 20px; border-radius: 10px;
+    font-weight: 600; opacity: 0; transition: .3s; pointer-events: none; z-index: 99; }
+  #toast.show { opacity: 1; }
+  #toast.err { background: var(--danger); color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🟢</div>
+  <div>
+    <h1>Green Screen Fix</h1>
+    <div class="sub">Galaxy S9 / S9+ / Note 9 AMOLED tint workaround · v1</div>
+  </div>
+</header>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <div class="label">Fix enabled</div>
+      <div class="hint">Writes fix_green_screen=1 on boot</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="enabled">
+      <span class="slider"></span>
+    </label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div class="label">Apply delay</div>
+    <div class="val" id="delayVal">0 ms</div>
+  </div>
+  <div class="hint">Extra wait before writing. Keep at 0 for the fastest fix.</div>
+  <input type="range" id="delayRange" min="0" max="5000" step="50" value="0">
+  <label class="field">Fine tune (ms)</label>
+  <input type="number" id="delayNum" min="0" max="30000" step="10" value="0">
+</div>
+
+<div class="card">
+  <details>
+    <summary>Advanced</summary>
+    <label class="field">Value written to the panel node</label>
+    <select id="valueSel">
+      <option value="1">1 — fix enabled (default)</option>
+      <option value="0">0 — stock behaviour</option>
+    </select>
+    <label class="field">Panel node path ("auto" = detect automatically)</label>
+    <input type="text" id="nodePath" placeholder="auto">
+    <label class="field">Node wait timeout (ms)</label>
+    <input type="number" id="timeoutNum" min="1000" max="60000" step="500" value="15000">
+  </details>
+</div>
+
+<div class="grid2" style="margin-bottom:14px">
+  <button id="saveBtn">💾 Save</button>
+  <button id="applyBtn" class="secondary">⚡ Apply now</button>
+</div>
+
+<div class="card">
+  <div class="status-line"><span class="dot" id="dot"></span><span id="statusText">loading…</span></div>
+  <div style="margin-top:10px">
+    <pre id="logBox">no log yet</pre>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const CONF_DIR = '/data/adb/greenfix';
+const CONF = CONF_DIR + '/config';
+const STATUS = CONF_DIR + '/status';
+const LOG = CONF_DIR + '/log';
+
+const $ = id => document.getElementById(id);
+
+function toast(msg, isErr) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  setTimeout(() => (t.className = ''), 2200);
+}
+
+/* ---- root exec wrapper: supports KernelSU & MMRL ksu APIs ---- */
+function rootExec(cmd) {
+  return new Promise(resolve => {
+    if (!window.ksu || typeof window.ksu.exec !== 'function') {
+      resolve({ errno: -1, stdout: '', stderr: 'no-root-api' });
+      return;
+    }
+    let out;
+    try {
+      out = window.ksu.exec(cmd);
+    } catch (e) {
+      resolve({ errno: -1, stdout: '', stderr: String(e) });
+      return;
+    }
+    if (out && typeof out.then === 'function') {
+      out.then(r => resolve(normalize(r))).catch(e => resolve({ errno: -1, stdout: '', stderr: String(e) }));
+    } else if (typeof out === 'string') {
+      resolve({ errno: 0, stdout: out, stderr: '' });
+    } else if (out && typeof out === 'object') {
+      // callback flavour used by some KernelSU builds
+      if (typeof out.onStdout === 'undefined' && typeof window.ksu.exec === 'function') {
+        const cb = '__gsf_cb_' + Date.now();
+        window[cb] = res => { resolve(normalize(res)); delete window[cb]; };
+        try { window.ksu.exec(cmd, '{}', cb); }
+        catch (e) { resolve(normalize(out)); }
+      } else resolve(normalize(out));
+    } else resolve({ errno: 0, stdout: '', stderr: '' });
+  });
+}
+function normalize(r) {
+  if (typeof r === 'string') return { errno: 0, stdout: r, stderr: '' };
+  if (r && typeof r === 'object') return { errno: r.errno | 0, stdout: r.stdout || '', stderr: r.stderr || '' };
+  return { errno: 0, stdout: '', stderr: '' };
+}
+
+/* ---- config I/O ---- */
+async function loadConfig() {
+  const res = await rootExec(`cat ${CONF} 2>/dev/null`);
+  const cfg = { ENABLED: 1, DELAY_MS: 0, VALUE: 1, NODE: 'auto', WAIT_TIMEOUT_MS: 15000 };
+  if (res.errno === 0) {
+    (res.stdout || '').split('\n').forEach(line => {
+      const m = line.match(/^([A-Z_]+)=(.*)$/);
+      if (m) cfg[m[1]] = m[2].trim();
+    });
+  }
+  $('enabled').checked = cfg.ENABLED === '1';
+  $('delayNum').value = cfg.DELAY_MS;
+  $('delayRange').value = Math.min(cfg.DELAY_MS, 5000);
+  $('delayVal').textContent = cfg.DELAY_MS + ' ms';
+  $('valueSel').value = cfg.VALUE === '0' ? '0' : '1';
+  $('nodePath').value = cfg.NODE || 'auto';
+  $('timeoutNum').value = cfg.WAIT_TIMEOUT_MS || 15000;
+}
+
+async function saveConfig() {
+  const enabled = $('enabled').checked ? 1 : 0;
+  const delay = Math.max(0, parseInt($('delayNum').value, 10) || 0);
+  const value = $('valueSel').value;
+  const node = ($('nodePath').value.trim() || 'auto');
+  const timeout = Math.max(1000, parseInt($('timeoutNum').value, 10) || 15000);
+  const cmd = `mkdir -p ${CONF_DIR} && cat > ${CONF} <<'EOF'\n` +
+    `ENABLED=${enabled}\nDELAY_MS=${delay}\nVALUE=${value}\nNODE=${node}\nWAIT_TIMEOUT_MS=${timeout}\nEOF\nchmod 644 ${CONF}`;
+  const res = await rootExec(cmd);
+  if (res.errno === 0) toast('Config saved ✔');
+  else toast('Save failed: ' + (res.stderr || 'unknown error'), true);
+  refreshStatus();
+}
+
+async function applyNow() {
+  const btn = $('applyBtn');
+  btn.disabled = true;
+  const moddir = await rootExec("ls -d /data/adb/modules/greenfix 2>/dev/null");
+  const dir = (moddir.stdout || '').trim() || '/data/adb/modules/greenfix';
+  await saveConfig();
+  const res = await rootExec(`sh ${dir}/apply.sh --force`);
+  if (res.errno === 0) toast('Applied ⚡');
+  else toast('Apply failed — check log', true);
+  btn.disabled = false;
+  refreshStatus();
+}
+
+async function refreshStatus() {
+  const s = await rootExec(`cat ${STATUS} 2>/dev/null`);
+  const dot = $('dot'), txt = $('statusText');
+  const val = (s.stdout || '').trim();
+  if (val.startsWith('applied')) { dot.className = 'dot ok'; txt.textContent = '✅ Fix applied'; }
+  else if (val === 'disabled') { dot.className = 'dot'; txt.textContent = '⏸ Disabled'; }
+  else if (val === 'waiting_delay') { dot.className = 'dot'; txt.textContent = '… waiting configured delay'; }
+  else if (val.startsWith('node_not_found')) { dot.className = 'dot bad'; txt.textContent = '⚠ Panel node not found (unsupported device?)'; }
+  else if (val === 'write_failed') { dot.className = 'dot bad'; txt.textContent = '⚠ Write to panel failed'; }
+  else { dot.className = 'dot bad'; txt.textContent = 'Not applied yet — reboot or tap Apply now'; }
+
+  const l = await rootExec(`tail -n 30 ${LOG} 2>/dev/null`);
+  $('logBox').textContent = (l.stdout || '').trim() || 'no log yet';
+}
+
+$('delayRange').addEventListener('input', () => {
+  $('delayNum').value = $('delayRange').value;
+  $('delayVal').textContent = $('delayRange').value + ' ms';
+});
+$('delayNum').addEventListener('input', () => {
+  const v = Math.min(parseInt($('delayNum').value, 10) || 0, 5000);
+  $('delayRange').value = v;
+  $('delayVal').textContent = v + ' ms';
+});
+$('saveBtn').addEventListener('click', saveConfig);
+$('applyBtn').addEventListener('click', applyNow);
+
+(async () => {
+  if (!window.ksu || typeof window.ksu.exec !== 'function') {
+    document.body.innerHTML =
+      '<div class="card"><div class="label">⚠ Root WebUI API not available</div>' +
+      '<p class="hint" style="margin-top:10px">Open this page from KernelSU / MMRL manager (module → WebUI).<br><br>' +
+      'Magisk users: edit <b>/data/adb/greenfix/config</b> manually:<br><br>' +
+      '<pre>ENABLED=1\nDELAY_MS=0   # extra delay in ms\nVALUE=1\nNODE=auto\nWAIT_TIMEOUT_MS=15000</pre>' +
+      '<br>or use the module Action button in Magisk.</p></div>';
+    return;
+  }
+  await loadConfig();
+  await refreshStatus();
+  setInterval(refreshStatus, 5000);
+})();
+</script>
+</body>
+</html>

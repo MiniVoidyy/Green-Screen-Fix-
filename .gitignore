@@ -1,0 +1,7 @@
+# zip artifacts
+*.zip
+
+# editor junk
+.vscode/
+.idea/
+Thumbs.db

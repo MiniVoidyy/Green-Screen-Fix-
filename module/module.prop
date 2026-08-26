@@ -1,0 +1,7 @@
+id=greenfix
+name=Green Screen Fix
+version=v1
+versionCode=1
+author=Mini_Voidyy
+description=Kills the AMOLED green tint on Galaxy S9 / S9+ / Note 9 by writing fix_green_screen=1 to the panel driver as early as possible in boot. Non-blocking, sub-millisecond reaction to the panel node, configurable delay, WebUI toggle. Works with KernelSU and Magisk.
+updateJson=https://raw.githubusercontent.com/MiniVoidyy/Green-Screen-Fix-/main/update.json
